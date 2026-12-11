@@ -21,18 +21,19 @@ if manifest["version"] == version:
     print(f"already at {version}")
     sys.exit(0)
 
-name = f"nr_{version}_windows_amd64.zip"
-digest = None
+sums = {}
 for line in get(f"https://github.com/{REPO}/releases/download/{tag}/checksums.txt").splitlines():
     h, _, n = line.partition("  ")
-    if n.strip() == name:
-        digest = h
-if not digest:
-    sys.exit(f"no checksum for {name}")
+    sums[n.strip()] = h
 
 manifest["version"] = version
-manifest["architecture"]["64bit"]["url"] = f"https://github.com/{REPO}/releases/download/{tag}/{name}"
-manifest["architecture"]["64bit"]["hash"] = digest
+for arch, suffix in (("64bit", "windows_amd64"), ("arm64", "windows_arm64")):
+    name = f"nr_{version}_{suffix}.zip"
+    if name not in sums:
+        sys.exit(f"no checksum for {name}")
+    entry = manifest["architecture"].setdefault(arch, {})
+    entry["url"] = f"https://github.com/{REPO}/releases/download/{tag}/{name}"
+    entry["hash"] = sums[name]
 with open(MANIFEST, "w") as f:
     json.dump(manifest, f, indent=4)
     f.write("\n")
